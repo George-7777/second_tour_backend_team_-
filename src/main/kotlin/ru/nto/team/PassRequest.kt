@@ -1,20 +1,27 @@
 package ru.nto.team
 
+import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
+import jakarta.persistence.FetchType
+import jakarta.persistence.Id
+import jakarta.persistence.JoinColumn
+import jakarta.persistence.ManyToOne
+import jakarta.persistence.Table
 import java.time.LocalDateTime
 
-// TODO: JPA entity for pass_request, including a staff association and generated Long ID.
-// No @Entity yet: the unfinished model must not prevent application startup.
+@Entity @Table(name = "pass_request")
 class PassRequest(
-    var id: Long = 0,
-    var host: Staff,
-    var fullName: String,
-    var phone: String,
-    var organization: String?,
-    var purpose: String,
-    var validFrom: LocalDateTime,
-    var validTo: LocalDateTime,
-    var status: RequestStatus,
-    var comment: String?,
-    var createdAt: LocalDateTime,
-    var updatedAt: LocalDateTime,
+    @Id var id: Long = 0,
+    @ManyToOne(fetch = FetchType.EAGER) @JoinColumn("host_id") var host: Staff = Staff(),
+    var fullName: String = "",
+    var phone: String = "",
+    var organization: String? = null,
+    var purpose: String = "",
+    var validFrom: LocalDateTime = LocalDateTime.MIN,
+    var validTo: LocalDateTime = LocalDateTime.MIN,
+    @Enumerated(EnumType.STRING) var status: RequestStatus = RequestStatus.PENDING,
+    var comment: String? = null,
+    var createdAt: LocalDateTime = LocalDateTime.MIN,
+    var updatedAt: LocalDateTime = LocalDateTime.MIN,
 )

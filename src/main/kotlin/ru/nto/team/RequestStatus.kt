@@ -1,3 +1,8 @@
 package ru.nto.team
 
-enum class RequestStatus { PENDING, APPROVED, REJECTED, CANCELLED }
+enum class RequestStatus(string: String) {
+    PENDING("PENDING"),
+    APPROVED("APPROVED"),
+    REJECTED("REJECTED"),
+    CANCELLED("CANCELLED")
+}
