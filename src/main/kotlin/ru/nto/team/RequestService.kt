@@ -2,13 +2,29 @@ package ru.nto.team
 
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
+import java.time.Clock
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 // не проведете
 @Service
-class RequestService(private val staffRepository: StaffRepository, private val passRequestRepository: PassRequestRepository) {
-    fun getUser(code: String): Staff {
+class RequestService(private val staffRepository: StaffRepository, private val passRequestRepository: PassRequestRepository, private val clock: Clock) {
+    private fun getUser(code: String): Staff {
         if (!RequestValidation.isValidCode(code)) throw IncorrectCode()
         return staffRepository.findByCode(code) ?: throw Unauthorized()
+    }
+
+    private fun parseDateTimeOrNull(dateString: String?): LocalDateTime? {
+        if (dateString == null)
+            return null
+        return runCatching {
+            LocalDateTime.parse(dateString, DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"))
+        }.getOrNull()
+    }
+
+    private fun requestToDto(request: PassRequest) : RequestDetailsDto {
+        return RequestDetailsDto(request.id, request.fullName, request.phone, request.organization, request.purpose, request.validFrom, request.validTo, request.status, request.comment, request.createdAt, request.updatedAt)
     }
 
     fun list(code: String, status: String?): List<RequestListDto> {
@@ -25,9 +41,54 @@ class RequestService(private val staffRepository: StaffRepository, private val p
         val profile = getUser(code)
         val request = passRequestRepository.findByIdOrNull(id) ?: throw NotFountRequest()
         if (request.host.id != profile.id) throw NotFountRequest()
-        return RequestDetailsDto(request.id, request.fullName, request.phone, request.organization, request.purpose, request.validFrom, request.validTo, request.status, request.comment, request.createdAt, request.updatedAt)
+        return requestToDto(request)
     }
-    fun create(code: String, body: CreateRequestBody): RequestDetailsDto = throw TaskNotImplemented()
+    fun create(code: String, body: CreateRequestBody): RequestDetailsDto {
+        val staff = getUser(code)
+        val errors = mutableMapOf<String, String>()
+
+        val fullName = body.fullName?.trim().orEmpty()
+        val phone = body.phone?.trim().orEmpty()
+        val organization = body.organization?.trim().orEmpty()
+        val purpose = body.purpose?.trim().orEmpty()
+
+        if (fullName.length !in 5..150)
+            errors["fullName"] = "обязательно, от 5 до 150 символов"
+        val regexPhone = Regex("""^\+7\d{10}$""")
+        if (!regexPhone.matches(phone))
+            errors["phone"] = "обязательно, формат +7 и ровно десять ASCII-цифр; пробелы и разделители внутри запрещены."
+        if (organization.length > 150)
+            errors["organization"] = "не более 150 символов"
+        if (purpose.length !in 5..200)
+            errors["purpose"] = "обязательно, от 5 до 200 символов"
+
+        val validFrom = parseDateTimeOrNull(body.validFrom?.trim().orEmpty())
+        val validTo = parseDateTimeOrNull(body.validTo?.trim().orEmpty())
+        if (validFrom == null || validFrom < LocalDateTime.now(clock))
+            errors["validFrom"] = "дата должна быть корректной и не раньше текущего момента"
+        if (validTo == null || validTo <= validFrom)
+            errors["validTo"] = "дата должна быть корректной и не раньше даты начала"
+
+        if (errors.isNotEmpty()) throw ValidationRequestError(errors)
+        if (passRequestRepository.findConflictRequests(staff.id,  listOf(RequestStatus.PENDING, RequestStatus.APPROVED), phone, validFrom!!, validTo!!)) throw DublicateRequest()
+
+        val passRequest = PassRequest(
+            fullName = fullName,
+            phone = phone,
+            organization = organization,
+            purpose = purpose,
+            validFrom = validFrom,
+            validTo = validTo,
+            host = staff,
+            status = RequestStatus.PENDING,
+            createdAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS),
+            updatedAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS),
+            comment = null
+        )
+        val resultSaveRequest = passRequestRepository.save(passRequest)
+
+        return requestToDto(resultSaveRequest)
+    }
     fun cancel(code: String, id: Long): RequestDetailsDto = throw TaskNotImplemented()
     fun decide(id: Long, body: DecisionBody): RequestDetailsDto = throw TaskNotImplemented()
 }

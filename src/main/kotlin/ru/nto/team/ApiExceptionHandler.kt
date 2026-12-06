@@ -3,7 +3,6 @@ package ru.nto.team
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 
-// TODO: implement domain errors and validation errors. This only makes unfinished routes usable.
 sealed class ApiException(val status: Int, message: String) : RuntimeException(message)
 
 class TaskNotImplemented : ApiException(
@@ -36,11 +35,25 @@ class NotAdmin : ApiException(
     message = "Forbidden"
 )
 
-class ValidationRequestError()
+class ValidationRequestError(var errors: Map<String, String>) : RuntimeException("IncorrectRequestValidation")
+
+class IncorrectChangeStatus : ApiException(
+    status = 409,
+    message = "Invalid status transition"
+)
+
+class DublicateRequest : ApiException(
+    status = 409,
+    message = "Duplicate request"
+)
 
 @RestControllerAdvice
 class ApiExceptionHandler {
     @ExceptionHandler(ApiException::class)
     fun unfinished(error: ApiException): ResponseEntity<Map<String, String>> =
         ResponseEntity.status(error.status).body(mapOf("error" to error.message!!))
+
+    @ExceptionHandler(ValidationRequestError::class)
+    fun validationRequestError(error: ValidationRequestError): ResponseEntity<Map<String, Map<String, String>>> =
+        ResponseEntity.status(400).body(mapOf("errors" to error.errors))
 }
