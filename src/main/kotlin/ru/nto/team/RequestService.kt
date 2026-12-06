@@ -34,6 +34,10 @@ class RequestService(private val staffRepository: StaffRepository, private val p
         if (request.host.id != profile.id) throw NotFountRequest()
         return request
     }
+    private fun getRequestAdmin(id: Long): PassRequest {
+        val request = passRequestRepository.findByIdOrNull(id) ?: throw NotFountRequest()
+        return request
+    }
 
     fun list(code: String, status: String?): List<RequestListDto> {
         val staff = getUser(code)
@@ -107,5 +111,29 @@ class RequestService(private val staffRepository: StaffRepository, private val p
     }
 
     @Transactional
-    fun decide(id: Long, body: DecisionBody): RequestDetailsDto = throw TaskNotImplemented()
+    fun decide(id: Long, body: DecisionBody): RequestDetailsDto {
+        val request = getRequestAdmin(id)
+
+        val errors = mutableMapOf<String, String>()
+        val status = runCatching { RequestStatus.valueOf(body.status?.trim().orEmpty()) }.getOrNull()
+        val comment = body.comment?.trim().orEmpty()
+
+        if (status == null) {
+            errors["status"] = "недопустимый статус"
+        }
+        if (status == RequestStatus.REJECTED && (comment.length !in 1..500))
+            errors["comment"] = "комментарий должен быть длиной от 1 до 500 символов"
+
+        if (errors.isNotEmpty()) throw ValidationRequestError(errors)
+
+        if (request.status != RequestStatus.PENDING) throw IncorrectChangeStatus()
+
+        when (status) {
+            RequestStatus.APPROVED -> request.status = RequestStatus.APPROVED
+            RequestStatus.REJECTED -> { request.comment = comment; request.status = RequestStatus.REJECTED }
+            else -> throw IncorrectChangeStatus()
+        }
+
+        return requestToDto(passRequestRepository.save(request))
+    }
 }
