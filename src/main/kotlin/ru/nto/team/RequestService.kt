@@ -2,6 +2,7 @@ package ru.nto.team
 
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -27,6 +28,13 @@ class RequestService(private val staffRepository: StaffRepository, private val p
         return RequestDetailsDto(request.id, request.fullName, request.phone, request.organization, request.purpose, request.validFrom, request.validTo, request.status, request.comment, request.createdAt, request.updatedAt)
     }
 
+    private fun getRequest(id: Long, code: String): PassRequest {
+        val profile = getUser(code)
+        val request = passRequestRepository.findByIdOrNull(id) ?: throw NotFountRequest()
+        if (request.host.id != profile.id) throw NotFountRequest()
+        return request
+    }
+
     fun list(code: String, status: String?): List<RequestListDto> {
         val staff = getUser(code)
         val listRequests = if (status == null) {
@@ -38,11 +46,10 @@ class RequestService(private val staffRepository: StaffRepository, private val p
         return listRequests.map { RequestListDto(it.id, it.fullName, it.validFrom, it.validTo, it.status) }
     }
     fun details(code: String, id: Long): RequestDetailsDto {
-        val profile = getUser(code)
-        val request = passRequestRepository.findByIdOrNull(id) ?: throw NotFountRequest()
-        if (request.host.id != profile.id) throw NotFountRequest()
-        return requestToDto(request)
+        return requestToDto(getRequest(id, code))
     }
+
+    @Transactional
     fun create(code: String, body: CreateRequestBody): RequestDetailsDto {
         val staff = getUser(code)
         val errors = mutableMapOf<String, String>()
@@ -89,6 +96,16 @@ class RequestService(private val staffRepository: StaffRepository, private val p
 
         return requestToDto(resultSaveRequest)
     }
-    fun cancel(code: String, id: Long): RequestDetailsDto = throw TaskNotImplemented()
+
+    @Transactional
+    fun cancel(code: String, id: Long): RequestDetailsDto {
+        val requestPass = getRequest(id, code)
+        if (requestPass.status != RequestStatus.PENDING) throw IncorrectChangeStatus()
+        requestPass.status = RequestStatus.CANCELLED
+
+        return requestToDto(passRequestRepository.save(requestPass))
+    }
+
+    @Transactional
     fun decide(id: Long, body: DecisionBody): RequestDetailsDto = throw TaskNotImplemented()
 }
