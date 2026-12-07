@@ -18,8 +18,8 @@ interface PassRequestRepository : JpaRepository<PassRequest, Long> {
         WHERE r.host.id = :host_id
         AND r.status IN :statuses
         AND r.phone = :phone
-        AND :validFrom < r.validTo
-        AND r.validFrom < :validTo
+        AND (:validFrom < r.validTo
+        OR r.validFrom < :validTo)
     """)
     fun findConflictRequests(
         @Param("host_id") author: Long,

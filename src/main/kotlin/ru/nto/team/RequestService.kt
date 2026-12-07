@@ -77,8 +77,8 @@ class RequestService(private val staffRepository: StaffRepository, private val p
         val validTo = parseDateTimeOrNull(body.validTo?.trim().orEmpty())
         if (validFrom == null || validFrom < LocalDateTime.now(clock))
             errors["validFrom"] = "дата должна быть корректной и не раньше текущего момента"
-        if (validTo == null || validTo <= validFrom)
-            errors["validTo"] = "дата должна быть корректной и не раньше даты начала"
+        if (validTo == null || validFrom == null || validTo <= validFrom || validTo.toLocalDate() != validFrom.toLocalDate())
+            errors["validTo"] = "дата должна быть корректной и не раньше даты начала. И в тот же день, что и validFrom, к тому же"
 
         if (errors.isNotEmpty()) throw ValidationRequestError(errors)
         if (passRequestRepository.findConflictRequests(staff.id,  listOf(RequestStatus.PENDING, RequestStatus.APPROVED), phone, validFrom!!, validTo!!)) throw DublicateRequest()
