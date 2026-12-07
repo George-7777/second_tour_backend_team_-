@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.time.temporal.ChronoUnit
 
 // не проведете
@@ -20,7 +21,7 @@ class RequestService(private val staffRepository: StaffRepository, private val p
         if (dateString == null)
             return null
         return runCatching {
-            LocalDateTime.parse(dateString, DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"))
+            LocalDateTime.parse(dateString, DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss").withResolverStyle(ResolverStyle.STRICT))
         }.getOrNull()
     }
 
@@ -60,7 +61,7 @@ class RequestService(private val staffRepository: StaffRepository, private val p
 
         val fullName = body.fullName?.trim().orEmpty()
         val phone = body.phone?.trim().orEmpty()
-        val organization = body.organization?.trim().orEmpty()
+        val organization = body.organization?.trim()?.takeIf { it.isNotEmpty() }
         val purpose = body.purpose?.trim().orEmpty()
 
         if (fullName.length !in 5..150)
@@ -68,14 +69,15 @@ class RequestService(private val staffRepository: StaffRepository, private val p
         val regexPhone = Regex("""^\+7\d{10}$""")
         if (!regexPhone.matches(phone))
             errors["phone"] = "обязательно, формат +7 и ровно десять ASCII-цифр; пробелы и разделители внутри запрещены."
-        if (organization.length > 150)
+        if (organization != null && organization.length > 150)
             errors["organization"] = "не более 150 символов"
         if (purpose.length !in 5..200)
             errors["purpose"] = "обязательно, от 5 до 200 символов"
 
         val validFrom = parseDateTimeOrNull(body.validFrom?.trim().orEmpty())
         val validTo = parseDateTimeOrNull(body.validTo?.trim().orEmpty())
-        if (validFrom == null || validFrom < LocalDateTime.now(clock))
+        val currentTime = LocalDateTime.now(clock)
+        if (validFrom == null || validFrom < currentTime)
             errors["validFrom"] = "дата должна быть корректной и не раньше текущего момента"
         if (validTo == null || validFrom == null || validTo <= validFrom || validTo.toLocalDate() != validFrom.toLocalDate())
             errors["validTo"] = "дата должна быть корректной и не раньше даты начала. И в тот же день, что и validFrom, к тому же"
@@ -92,8 +94,8 @@ class RequestService(private val staffRepository: StaffRepository, private val p
             validTo = validTo,
             host = staff,
             status = RequestStatus.PENDING,
-            createdAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS),
-            updatedAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS),
+            createdAt = currentTime.truncatedTo(ChronoUnit.SECONDS),
+            updatedAt = currentTime.truncatedTo(ChronoUnit.SECONDS),
             comment = null
         )
         val resultSaveRequest = passRequestRepository.save(passRequest)
@@ -130,7 +132,7 @@ class RequestService(private val staffRepository: StaffRepository, private val p
         if (request.status != RequestStatus.PENDING) throw IncorrectChangeStatus()
 
         when (status) {
-            RequestStatus.APPROVED -> request.status = RequestStatus.APPROVED
+            RequestStatus.APPROVED -> { request.comment = null; request.status = RequestStatus.APPROVED }
             RequestStatus.REJECTED -> { request.comment = comment; request.status = RequestStatus.REJECTED }
             else -> throw IncorrectChangeStatus()
         }
