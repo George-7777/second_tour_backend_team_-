@@ -106,6 +106,7 @@ class RequestService(private val staffRepository: StaffRepository, private val p
         val requestPass = getRequest(id, code)
         if (requestPass.status != RequestStatus.PENDING) throw IncorrectChangeStatus()
         requestPass.status = RequestStatus.CANCELLED
+        requestPass.updatedAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)
 
         return requestToDto(passRequestRepository.save(requestPass))
     }
@@ -133,6 +134,7 @@ class RequestService(private val staffRepository: StaffRepository, private val p
             RequestStatus.REJECTED -> { request.comment = comment; request.status = RequestStatus.REJECTED }
             else -> throw IncorrectChangeStatus()
         }
+        request.updatedAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)
 
         return requestToDto(passRequestRepository.save(request))
     }
