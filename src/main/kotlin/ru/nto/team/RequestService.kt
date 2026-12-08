@@ -121,7 +121,7 @@ class RequestService(private val staffRepository: StaffRepository, private val p
         val status = runCatching { RequestStatus.valueOf(body.status?.trim().orEmpty()) }.getOrNull()
         val comment = body.comment?.trim().orEmpty()
 
-        if (status == null) {
+        if (status == null || status != RequestStatus.REJECTED && status != RequestStatus.APPROVED) {
             errors["status"] = "недопустимый статус"
         }
         if (status == RequestStatus.REJECTED && (comment.length !in 1..500))
