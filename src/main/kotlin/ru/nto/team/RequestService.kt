@@ -79,7 +79,7 @@ class RequestService(private val staffRepository: StaffRepository, private val p
         val currentTime = LocalDateTime.now(clock)
         if (validFrom == null || validFrom < currentTime)
             errors["validFrom"] = "дата должна быть корректной и не раньше текущего момента"
-        if (validTo == null || validFrom == null || validTo <= validFrom || validTo.toLocalDate() != validFrom.toLocalDate())
+        if (validTo == null || validFrom != null && (validTo <= validFrom || validTo.toLocalDate() != validFrom.toLocalDate()))
             errors["validTo"] = "дата должна быть корректной и не раньше даты начала. И в тот же день, что и validFrom, к тому же"
 
         if (errors.isNotEmpty()) throw ValidationRequestError(errors)
